@@ -1,0 +1,42 @@
+name: profs-demo
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: profs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-profs_local_demo_only}
+      POSTGRES_DB: profs
+    volumes:
+      - records:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U profs -d profs"]
+      interval: 3s
+      timeout: 4s
+      retries: 25
+  app:
+    build: .
+    environment:
+      PGHOST: db
+      PGDATABASE: profs
+      PGUSER: profs
+      PGPASSWORD: ${POSTGRES_PASSWORD:-profs_local_demo_only}
+      LLM_PROVIDER: ${LLM_PROVIDER:-deepseek}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:8000"
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health',timeout=3)"]
+      interval: 8s
+      timeout: 5s
+      retries: 10
+volumes:
+  records:
