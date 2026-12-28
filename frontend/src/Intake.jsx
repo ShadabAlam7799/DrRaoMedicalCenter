@@ -5,12 +5,12 @@ import {
   Sparkles,
   MessageCircle,
   ExternalLink,
-  Globe2,
   Microscope,
   HeartPulse,
   Dna,
 } from 'lucide-react'
 import { api, Btn, Select, Field, Banner, Result, Title, short, groups, colors } from './ui'
+import BrandPage from './brand-sites/BrandPage'
 const translated = {
   Consultation: 'استشارة',
   Research: 'بحث',
@@ -47,7 +47,6 @@ const brands = {
   'dr-rao': {
     icon: HeartPulse,
     kind: 'Consultation',
-    title: ['Request a specialist consultation', 'طلب استشارة طبية'],
     desc: [
       'Tell a coordinator how to reach you. The team will follow up to discuss scheduling.',
       'أخبر المنسق بكيفية التواصل معك لمناقشة موعد الاستشارة.',
@@ -56,7 +55,6 @@ const brands = {
   bscf: {
     icon: Microscope,
     kind: 'Research',
-    title: ['Start a research conversation', 'ابدأ محادثة بحثية'],
     desc: [
       'Connect with our team about scientific education, research or an institutional collaboration.',
       'تواصل مع فريقنا بشأن التعليم العلمي أو البحث أو التعاون المؤسسي.',
@@ -65,7 +63,6 @@ const brands = {
   celldna: {
     icon: Dna,
     kind: 'Partnership',
-    title: ['Explore a biotechnology partnership', 'استكشف شراكة في مجال التقنية الحيوية'],
     desc: [
       'Introduce your organisation or ask our team about a possible collaboration.',
       'عرّفنا بمؤسستك أو اسأل فريقنا عن فرص التعاون.',
@@ -384,20 +381,20 @@ function Chat({ cfg, brand, lang, ar }) {
       </h2>
       <p className="hint my-2">
         {ar
-          ? 'اسأل عن الحجز أو الإحالة فقط. لا تُدخل بيانات شخصية.'
-          : 'Ask about booking or referrals. Use fictional questions only.'}{' '}
-        · {cfg.llm.configured ? cfg.llm.provider : 'Offline'}
+          ? 'اسأل عن طريقة التواصل أو المواعيد أو الإحالات. استخدم بيانات افتراضية فقط.'
+          : 'Ask how to contact the team, book or request a referral. Use fictional details only.'}{' '}
+        · {cfg.llm.configured ? cfg.llm.provider : ar ? 'دون اتصال' : 'Offline'}
       </p>
       <form className="flex gap-2" onSubmit={submit}>
         <input
-          aria-label="Question"
+          aria-label={ar ? 'سؤال' : 'Question'}
           required
           value={q}
           maxLength={250}
           onChange={(e) => setQ(e.target.value)}
-          placeholder={ar ? 'كيف أحجز موعدًا؟' : 'How can I book?'}
+          placeholder={ar ? 'كيف أتواصل مع الفريق؟' : 'How can I contact the team?'}
         />
-        <Btn type="submit" disabled={busy} aria-label="Ask" icon={Send} />
+        <Btn type="submit" disabled={busy} aria-label={ar ? 'إرسال السؤال' : 'Ask'} icon={Send} />
       </form>
       {busy && <p>…</p>}
       {log.map((m, i) => (
@@ -413,52 +410,39 @@ function Chat({ cfg, brand, lang, ar }) {
   )
 }
 export function Site({ brand, cfg }) {
-  const p = new URLSearchParams(location.search),
-    [ar, set] = useState(p.get('lang') === 'ar' ? 1 : 0)
-  const b = brands[brand],
-    lang = ar ? 'Arabic' : 'English'
+  const p = new URLSearchParams(location.search)
+  const [ar, setArabic] = useState(p.get('lang') === 'ar')
+  const lang = ar ? 'Arabic' : 'English'
+
+  function switchLanguage() {
+    const url = new URL(location.href)
+    if (ar) url.searchParams.delete('lang')
+    else url.searchParams.set('lang', 'ar')
+    history.replaceState(history.state, '', url)
+    setArabic(!ar)
+  }
+
   return (
-    <div
-      className="site"
-      dir={ar ? 'rtl' : 'ltr'}
-      lang={ar ? 'ar' : 'en'}
-      style={{ '--accent': { 'dr-rao': '#08796e', bscf: '#5650ab', celldna: '#985316' }[brand] }}
+    <BrandPage
+      brand={brand}
+      ar={ar}
+      onLanguage={switchLanguage}
+      assistant={<Chat cfg={cfg} lang={lang} brand={brand} ar={ar} />}
     >
-      <header className="flex items-center justify-between gap-5">
-        <div className="flex items-center gap-3 font-bold text-xl">
-          <b.icon size={30} />
-          {short[brand]}
-        </div>
-        <Btn icon={Globe2} onClick={() => set(1 - ar)}>
-          {ar ? 'English' : 'العربية'}
-        </Btn>
-      </header>
-      <main>
-        <section>
-          <div className="eyebrow">{ar ? 'بنغالورو · الهند' : 'Bengaluru · India'}</div>
-          <h1>{b.title[ar]}</h1>
-          <p className="text-lg leading-8 text-slate-600">{b.desc[ar]}</p>
-          <Chat cfg={cfg} lang={lang} brand={brand} ar={ar} />
-        </section>
-        <section className="panel p-6 sm:p-8">
-          <div className="mb-5">
-            <Banner>
-              {ar
-                ? 'عرض محلي فقط. لا تستخدم بيانات حقيقية.'
-                : 'Local demo only. Please use fictional data.'}
-            </Banner>
-          </div>
-          <Intake
-            site
-            brand={brand}
-            cfg={cfg}
-            lang={lang}
-            source={
-              cfg.sources.includes(p.get('utm_source')) ? p.get('utm_source') : 'Google Organic'
-            }
-          />
-        </section>
-      </main>
-    </div>
+      <div className="mb-5">
+        <Banner>
+          {ar
+            ? 'عرض محلي فقط. لا تستخدم بيانات حقيقية.'
+            : 'Local demo only. Please use fictional data.'}
+        </Banner>
+      </div>
+      <Intake
+        site
+        brand={brand}
+        cfg={cfg}
+        lang={lang}
+        source={cfg.sources.includes(p.get('utm_source')) ? p.get('utm_source') : 'Google Organic'}
+      />
+    </BrandPage>
   )
 }

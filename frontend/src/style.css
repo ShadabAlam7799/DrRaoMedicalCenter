@@ -733,53 +733,6 @@ input[type='checkbox'] {
   display: grid;
   place-items: center;
 }
-.site {
-  min-height: 100vh;
-  background:
-    radial-gradient(
-      circle at 5% 10%,
-      color-mix(in srgb, var(--accent) 10%, white),
-      transparent 54%
-    ),
-    #f8fafc;
-  padding: 0 6% 50px;
-}
-.site header {
-  padding: 26px 0;
-  color: var(--accent);
-  border-bottom: 1px solid #ccd8e0;
-  margin: 0 auto;
-  max-width: 1200px;
-}
-.site main {
-  max-width: 1200px;
-  margin: 50px auto;
-  display: grid;
-  grid-template-columns: 1fr 1.15fr;
-  align-items: start;
-  gap: 6vw;
-}
-.site h1 {
-  font-size: clamp(35px, 4.2vw, 62px);
-  line-height: 1.1;
-  letter-spacing: -2px;
-  margin: 20px 0 24px;
-}
-.site .eyebrow {
-  margin: 35px 0 0;
-  font-size: 12px;
-  color: var(--accent);
-}
-.chat-box {
-  margin-top: 32px;
-  background: #ffffffbc;
-  border-radius: 15px;
-  padding: 20px;
-  border: 1px solid var(--line);
-  max-height: 345px;
-  overflow: auto;
-  overflow-wrap: anywhere;
-}
 [dir='rtl'] .select select {
   padding: 9px 12px 9px 32px;
 }
@@ -836,20 +789,6 @@ input[type='checkbox'] {
 @media (max-width: 840px) {
   .charts {
     grid-template-columns: 1fr;
-  }
-  .site main {
-    grid-template-columns: 1fr;
-    margin: 15px auto;
-    gap: 25px;
-  }
-  .site .eyebrow {
-    margin-top: 12px;
-  }
-  .site header {
-    padding: 20px 0;
-  }
-  .site {
-    padding: 0 4% 30px;
   }
 }
 @media (max-width: 600px) {
@@ -951,14 +890,5 @@ input[type='checkbox'] {
   th:first-child,
   td:first-child {
     padding-left: 13px;
-  }
-  .site header > div {
-    font-size: 15px;
-  }
-  .site h1 {
-    letter-spacing: -1px;
-  }
-  .site .btn {
-    white-space: normal;
   }
 }
