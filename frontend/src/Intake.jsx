@@ -89,12 +89,13 @@ export function Intake({
     city: 'Dubai',
     lang,
     source,
-    kind: brands[brand].kind,
+    kind: site ? '' : brands[brand].kind,
     campaign: (params.get('utm_campaign') || '').slice(0, 64),
     note: '',
     consent: false,
   })
   const [f, set] = useState(fresh),
+    [choiceErrors, setChoiceErrors] = useState({}),
     [busy, wait] = useState(''),
     [error, err] = useState(''),
     [saved, done] = useState(null),
@@ -111,25 +112,44 @@ export function Intake({
     }
   }
   function choice(k, opts, label) {
+    const required = site && (k === 'kind' || k === 'source')
+    const errorId = k === 'kind' ? 'enquiry-type-error' : 'source-channel-error'
+    const options = Array.isArray(opts)
+      ? Object.fromEntries(opts.map((s) => [s, ar ? translated[s] || s : s]))
+      : opts
     return (
       <Field label={label}>
         <Select
           label={label}
           value={f[k]}
-          options={
-            Array.isArray(opts)
-              ? Object.fromEntries(opts.map((s) => [s, ar ? translated[s] || s : s]))
-              : opts
-          }
-          onChange={(v) =>
+          options={required ? { '': tr('None', 'بدون تحديد'), ...options } : options}
+          required={required}
+          aria-invalid={choiceErrors[k]}
+          aria-describedby={choiceErrors[k] ? errorId : undefined}
+          onInvalid={(e) => {
+            if (!required) return
+            e.preventDefault()
+            setChoiceErrors((errors) => ({ ...errors, [k]: true }))
+            const select = e.currentTarget
+            if (select.form.querySelector('select:invalid') === select) select.focus()
+          }}
+          onChange={(v) => {
+            if (choiceErrors[k]) setChoiceErrors((errors) => ({ ...errors, [k]: false }))
             set({
               ...f,
               [k]: v,
               ...(k === 'country' ? { city: cfg.markets[v][0] } : {}),
               ...(k === 'origin' ? { kind: brands[v].kind } : {}),
             })
-          }
+          }}
         />
+        {choiceErrors[k] && (
+          <small id={errorId} role="alert" className="text-red-700">
+            {k === 'kind'
+              ? tr('Enquiry type can not be none.', 'يرجى اختيار نوع الاستفسار.')
+              : tr('Source channel can not be none.', 'يرجى اختيار قناة التواصل.')}
+          </small>
+        )}
       </Field>
     )
   }
@@ -165,7 +185,7 @@ export function Intake({
       name: tr('Ahmed Hassan', 'أحمد حسن'),
       contact: 'ahmed.demo@example.org',
       campaign: 'GCC pilot',
-      kind: sample,
+      kind: site ? f.kind : sample,
       note:
         sample === 'Research'
           ? tr(
@@ -348,8 +368,8 @@ export function SiteList() {
       </div>
       <div className="mt-6">
         <Banner>
-          For the referral walkthrough, open CellDNA India, use “Fill example” and submit. Return to
-          the CRM to record the visitor’s decision.
+          For the referral walkthrough, open CellDNA India, use “Fill example”, select Consultation
+          and a source channel, then submit. Return to the CRM to record the visitor’s decision.
         </Banner>
       </div>
     </>
@@ -441,7 +461,7 @@ export function Site({ brand, cfg }) {
         brand={brand}
         cfg={cfg}
         lang={lang}
-        source={cfg.sources.includes(p.get('utm_source')) ? p.get('utm_source') : 'Google Organic'}
+        source={cfg.sources.includes(p.get('utm_source')) ? p.get('utm_source') : ''}
       />
     </BrandPage>
   )

@@ -37,12 +37,19 @@ docker compose exec -T app python -m tests.smoke
 | Dr Rao Medical Center | [localhost:3000/dr-rao](http://localhost:3000/dr-rao) |
 | Bangalore Stem Cell Foundation, Arabic | [localhost:3000/bscf?lang=ar](http://localhost:3000/bscf?lang=ar) |
 | CellDNA India | [localhost:3000/celldna](http://localhost:3000/celldna) |
+| Owner assignments | [localhost:3000/owner-assignments](http://localhost:3000/owner-assignments) |
 | AI connection | [localhost:3000/settings](http://localhost:3000/settings) |
 | Reports | [localhost:3000/reports](http://localhost:3000/reports) |
 | API health | [localhost:8000/api/health](http://localhost:8000/api/health) |
 | FastAPI docs | [localhost:8000/docs](http://localhost:8000/docs) |
 
 The application serves both the compiled React frontend and API on one process. Ports 3000 and 8000 both connect to it through loopback. The optional Swagger documentation UI loads assets from a CDN. The demo itself bundles its fonts, icons, scripts and styles locally.
+
+## Configure enquiry owners
+
+In the Administrator view, open **Settings → Owner assignments**. Find the enquiry type and brand, enter a person or desk name and select **Save changes**. Each of the 15 combinations needs a name. **Discard** undoes unsaved edits. **Restore defaults** fills in the original names for review before saving.
+
+The rules persist in PostgreSQL. New enquiries use the originating brand’s rule. Accepted referrals use the receiving brand’s rule at acceptance. Saving rules leaves existing records untouched. Owner names are labels in the demo. They do not create accounts, change access or send notifications.
 
 ## Enable DeepSeek
 
@@ -100,7 +107,7 @@ Provider references are available in the [DeepSeek API guide](https://api-docs.d
 ## Rehearse the management demonstration
 
 1. **Start on Overview.** Choose All brands and Last 7 days. Note the enquiry count. Open Brand sites and choose CellDNA India.
-2. **Create a referral case.** Click Fill example. This creates a fictional Dubai visitor requesting a consultation. Confirm the contact checkbox and submit. Note the ENQ number. Return to Enquiries and search for that number. The dashboard refreshes when it regains focus and every 12 seconds.
+2. **Create a referral case.** Click Fill example, select **Consultation** in **Enquiry type** and choose a **Source channel**. Confirm the contact checkbox and submit. Note the ENQ number. Return to Enquiries and search for that number. The dashboard refreshes when it regains focus and every 12 seconds.
 3. **Show refusal.** Open the enquiry and record refusal for Dr Rao Medical Center. Switch roles using the avatar. The Dr Rao view cannot retrieve the record. Switch back to Administrator.
 4. **Show permission.** Simulate the visitor changing their decision. Open the original enquiry, choose Dr Rao and grant permission. Switch to Dr Rao and open Referrals. Select the same ID and accept the handoff. The receiving team sees limited details. Original notes, campaign and chat remain hidden from that team.
 5. **Record an outcome.** Mark qualified, choose a future time in IST and book the consultation. Simulate attendance. Switch to Administrator, reopen the ID, record an illustrative INR payment and close as Completed. Activity shows the sequence.
@@ -147,6 +154,6 @@ docker compose exec -T app python -m tests.smoke
 docker compose exec -T app python -m unittest discover -s tests -v
 ```
 
-The smoke test reads the packaged app, API, exports and role restriction. The 15 tests cover workflow rules, data visibility, duplicate receipts, conflicting edits, approval gates, reports, reminders and model adapters. Database tests use a disposable PostgreSQL schema. Provider requests in the tests are mocked. These checks do not send real messages or use model credits.
+The smoke test reads the packaged app, API, exports and role restriction. The automated tests cover owner assignments, workflow rules, data visibility, duplicate receipts, conflicting edits, approval gates, reports, reminders and model adapters. Database tests use a disposable PostgreSQL schema. Provider requests in the tests are mocked. These checks do not send real messages or use model credits.
 
 For frontend development, start the Compose stack first. Inside `frontend`, run `npm ci` and `npm run dev`. The dev server proxies API requests to port 8000. After editing source, rebuild with `bash start.sh` from the project folder.

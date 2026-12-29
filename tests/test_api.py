@@ -3,6 +3,7 @@
 import os
 import unittest
 import uuid
+from copy import deepcopy
 from io import BytesIO
 from unittest.mock import patch
 
@@ -57,6 +58,66 @@ class API(unittest.IsolatedAsyncioTestCase):
         response = await self.c.post("intake", json=self.form)
         self.assertEqual(response.status_code, 200)
         return "enquiries/" + str(response.json()["id"])
+
+    async def test_assignment_rules(self):
+        path = "owner-assignments"
+        settings = (await self.c.get(path)).json()
+        self.assertEqual(settings["rules"], settings["defaults"])
+        self.form["kind"] = "Research"
+        original = await self.submit()
+        rules = settings["rules"]
+        rules["celldna"]["Research"] = "  Research intake  "
+        rules["dr-rao"]["Research"] = "فريق البحث"
+        rules["bscf"]["Consultation"] = "Visit team"
+        payload = {"version": settings["version"], "rules": rules}
+        saved = await self.c.post(path, json=payload)
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual((await self.c.post(path, json=payload)).status_code, 409)
+        main.setup()  # Restarting the demo must preserve the administrator's changes.
+        self.assertEqual((await self.c.get(path)).json()["rules"], saved.json()["rules"])
+
+        self.assertEqual(await self.submit(), original)
+        self.assertEqual((await self.c.get(original)).json()["owner"], "Research desk")
+        self.form.update(ticket=uuid.uuid4().hex)
+        new = await self.submit()
+        record = (await self.c.get(new)).json()
+        self.assertEqual(record["owner"], "Research intake")
+        self.assertIn("Assigned to Research intake", [e["text"] for e in record["events"]])
+        self.form.update(ticket=uuid.uuid4().hex, origin="bscf", kind="Consultation")
+        self.assertEqual((await self.c.get(await self.submit())).json()["owner"], "Visit team")
+
+        for version, op, owner in [
+            (1, "grant", "Research desk"),
+            (2, "accept", "فريق البحث"),
+            (3, "withdraw", "Privacy desk"),
+        ]:
+            action = {"version": version, "op": op, "value": "dr-rao"}
+            self.assertEqual((await self.c.post(original, json=action)).status_code, 200)
+            self.assertEqual((await self.c.get(original)).json()["owner"], owner)
+
+        reset = {"version": saved.json()["version"], "rules": settings["defaults"]}
+        self.assertEqual((await self.c.post(path, json=reset)).status_code, 200)
+        self.assertEqual((await self.c.get(new)).json()["owner"], "Research intake")
+
+    async def test_assignment_permissions_and_validation(self):
+        path = "owner-assignments"
+        settings = (await self.c.get(path)).json()
+        payload = {"version": settings["version"], "rules": settings["rules"]}
+        for role in ["marketing", "management", *main.BRANDS]:
+            headers = {"X-Demo-Role": role}
+            self.assertEqual((await self.c.get(path, headers=headers)).status_code, 403)
+            res = await self.c.post(path, headers=headers, json=payload)
+            self.assertEqual(res.status_code, 403)
+        for name in ["", "   ", "a" * 65, "two\nlines", None]:
+            invalid = deepcopy(payload)
+            invalid["rules"]["bscf"]["General"] = name
+            self.assertEqual((await self.c.post(path, json=invalid)).status_code, 422)
+        for brand, kind in [("bscf", None), ("celldna", "Research")]:
+            invalid = deepcopy(payload)
+            row = invalid["rules"][brand] if kind else invalid["rules"]
+            row["unknown"] = row.pop(kind or brand)
+            self.assertEqual((await self.c.post(path, json=invalid)).status_code, 422)
+        self.assertEqual((await self.c.get(path)).json(), settings)
 
     async def test_retry_and_stale_edit(self):
         before = (await self.c.get("report")).json()["parts"]["Outcomes"]["Unique enquiries"]

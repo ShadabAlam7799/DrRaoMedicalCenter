@@ -11,6 +11,7 @@ import {
   ChartColumn,
   Sparkles,
   Settings2,
+  UserRoundCheck,
   ChevronsUpDown,
   PanelLeft,
   Bell,
@@ -48,6 +49,7 @@ import Overview from './Overview'
 import Detail from './Detail'
 import { SiteList, Intake, Site } from './Intake'
 import { Reports, Studio, Assistant } from './Tools'
+import OwnerAssignments from './OwnerAssignments'
 
 const nav = [
   [
@@ -68,10 +70,11 @@ const nav = [
       ['studio', 'Content studio', Sparkles],
     ],
   ],
+  ['Insights', [['reports', 'Reports', ChartColumn]]],
   [
-    'Insights',
+    'Settings',
     [
-      ['reports', 'Reports', ChartColumn],
+      ['owner-assignments', 'Owner assignments', UserRoundCheck],
       ['settings', 'AI connection', Settings2],
     ],
   ],
@@ -80,7 +83,7 @@ const entries = nav.flatMap((g) => g[1])
 function allowed(p, role) {
   if (role === 'admin') return true
   if (role === 'marketing') return ['studio', 'reports', 'sites'].includes(p)
-  if (role === 'management') return p !== 'settings'
+  if (role === 'management') return !['settings', 'owner-assignments'].includes(p)
   return ['crm', 'tasks', 'appointments', 'referrals', 'whatsapp', 'sites'].includes(p)
 }
 function Inbox({ all, page, open, add, brand, setBrand, role }) {
@@ -406,6 +409,8 @@ function Desk({ cfg }) {
             <Studio role={role} cfg={cfg} />
           ) : page === 'reports' ? (
             <Reports role={role} />
+          ) : page === 'owner-assignments' ? (
+            <OwnerAssignments cfg={cfg} />
           ) : page === 'settings' ? (
             <Assistant cfg={cfg} />
           ) : (

@@ -21,8 +21,17 @@ MARKETS = {
     "Bahrain": ["Manama"],
     "Oman": ["Muscat", "Salalah"],
 }
-KINDS = ["Consultation", "Research", "Partnership", "Clinical question", "General"]
+DESKS = {
+    "Research": "Research desk",
+    "Partnership": "Business desk",
+    "Clinical question": "Clinical reviewer",
+    "General": "Manual review",
+}
+KINDS = ["Consultation", *DESKS]
 OWNERS = {"dr-rao": "Ananya Rao", "bscf": "Kiran Das", "celldna": "Maya Shah"}
+DEFAULT_ASSIGNMENTS = {
+    brand: {"Consultation": coordinator, **DESKS} for brand, coordinator in OWNERS.items()
+}
 CHANNELS = ["Google Organic", "WhatsApp", "Referral", "Instagram", "Direct", "LinkedIn"]
 PRIVILEGED = ("admin", "management")
 ROLES = [*PRIVILEGED, "marketing", *BRANDS]
@@ -60,13 +69,8 @@ def staff_due(t):
         t = d + DAY
 
 
-def owner(brand, kind):
-    return {
-        "Research": "Research desk",
-        "Partnership": "Business desk",
-        "Clinical question": "Clinical reviewer",
-        "General": "Manual review",
-    }.get(kind, OWNERS[brand])
+def owner(brand, kind, rules=None):
+    return (rules or DEFAULT_ASSIGNMENTS)[brand][kind]
 
 
 class Intake(BaseModel):
@@ -111,12 +115,12 @@ def log(r, text, t, actor="System"):
     r["events"].append({"text": text, "at": t, "actor": actor})
 
 
-def make(data, t):
+def make(data, t, *, rules=None):
     r = {
         **data,
         "created": t,
         "brand": data["origin"],
-        "owner": owner(data["origin"], data["kind"]),
+        "owner": owner(data["origin"], data["kind"], rules),
         "version": 1,
         "stage": "New",
         "qualified": False,
@@ -174,7 +178,7 @@ def scoped(r, role):
     }
 
 
-def update(r, op, v, role, t):
+def update(r, op, v, role, t, *, rules=None):
     require(role != "marketing" and permitted(r, role), "Restricted enquiry", 403)
     require(role != "management", "This view is read only.", 403)
     admin = role == "admin"
@@ -222,9 +226,9 @@ def update(r, op, v, role, t):
                 403,
             )
             ref.update(state="Accepted", accepted=t)
-            r.update(brand=dest, owner=owner(dest, r["kind"]))
+            r.update(brand=dest, owner=owner(dest, r["kind"], rules))
             assign_task("Confirm handoff", staff_due(t))
-            text = "Handoff accepted by " + BRANDS[dest]
+            text = f"Handoff accepted by {BRANDS[dest]} · Assigned to {r['owner']}"
         else:
             require(team, "Only the current team can do that.", 403)
             if op in ("grant", "decline"):

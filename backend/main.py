@@ -9,12 +9,13 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from . import assistant
 from .domain import (
     BRANDS,
     CHANNELS,
+    DEFAULT_ASSIGNMENTS,
     KINDS,
     MARKETS,
     PRIVILEGED,
@@ -46,6 +47,17 @@ def setup():
         )
         db.execute(
             "CREATE TABLE IF NOT EXISTS drafts(id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, info jsonb NOT NULL)"
+        )
+        db.execute(
+            """CREATE TABLE IF NOT EXISTS owner_assignments(
+                id int PRIMARY KEY CHECK (id = 1),
+                version int NOT NULL,
+                rules jsonb NOT NULL
+            )"""
+        )
+        db.execute(
+            "INSERT INTO owner_assignments(id,version,rules) VALUES (1,1,%s) ON CONFLICT DO NOTHING",
+            (Jsonb(DEFAULT_ASSIGNMENTS),),
         )
         if not db.execute("SELECT 1 FROM enquiries LIMIT 1").fetchone():
             with db.cursor() as cur:
@@ -117,12 +129,53 @@ def config():
     }
 
 
+OwnerName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64, pattern=r"^[^\p{Cc}]+$")
+]
+
+
+class OwnerAssignments(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    version: int = Field(ge=1, strict=True)
+    rules: dict[str, dict[str, OwnerName]]
+
+
+def assignment_settings(db):
+    version, rules = db.execute("SELECT version,rules FROM owner_assignments WHERE id=1").fetchone()
+    return {"version": version, "rules": rules}
+
+
+@app.get("/api/owner-assignments")
+def get_assignments(role: Role):
+    require(role == "admin", "Administrator access required.", 403)
+    with connect() as db:
+        return {**assignment_settings(db), "defaults": DEFAULT_ASSIGNMENTS}
+
+
+@app.post("/api/owner-assignments")
+def save_assignments(settings: OwnerAssignments, role: Role):
+    require(role == "admin", "Administrator access required.", 403)
+    require(
+        settings.rules.keys() == BRANDS.keys()
+        and all(row.keys() == set(KINDS) for row in settings.rules.values()),
+        "Provide one owner for every brand and enquiry type.",
+    )
+    with connect() as db:
+        row = db.execute(
+            """UPDATE owner_assignments SET rules=%s, version=version+1
+               WHERE id=1 AND version=%s RETURNING version""",
+            (Jsonb(settings.rules), settings.version),
+        ).fetchone()
+        require(row, "Another admin changed the rules. Reload before editing again.", 409)
+    return {"version": row[0], "rules": settings.rules}
+
+
 @app.post("/api/intake")
 def intake(form: Intake):
     form.validate_fields()
     data = form.model_dump(exclude={"ticket"})
-    r = make(data, clock())
     with connect() as db:
+        r = make(data, clock(), rules=assignment_settings(db)["rules"])
         key = db.execute(
             "INSERT INTO enquiries(ticket,info) VALUES (%s,%s) ON CONFLICT(ticket) DO NOTHING RETURNING id",
             (form.ticket, Jsonb(r)),
@@ -187,7 +240,8 @@ def change(key: int, a: Action, role: Role):
             "Someone updated this enquiry. Open it again to refresh.",
             409,
         )
-        update(r, a.op, a.value, role, clock())
+        rules = assignment_settings(db)["rules"] if a.op == "accept" else None
+        update(r, a.op, a.value, role, clock(), rules=rules)
         db.execute("UPDATE enquiries SET info=%s WHERE id=%s", (Jsonb(r), key))
     return {"id": key}
 

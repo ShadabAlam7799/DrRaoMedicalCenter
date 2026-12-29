@@ -90,7 +90,7 @@ def attempt(system, prompt, fallback, choices=None):
 
 FAQ = {
     "contact": [
-        "Choose your country and submit the form with a fictional contact. A coordinator will receive the request.",
+        "Choose your country and submit the form with your contact. A coordinator will receive the request.",
         "اختر بلدك وأرسل النموذج ببيانات اتصال افتراضية. سيستلم المنسق طلبك.",
     ],
     "referral": [

@@ -82,11 +82,11 @@ Staffed hours are Monday to Friday, 09:00–18:00 IST. For example, a Friday 17:
 
 ## Why enquiries get an owner automatically
 
-Every time the backend creates an enquiry, [`make` assigns an owner](../backend/domain.py#L119) using the originating brand and enquiry type. It logs the assignment and creates a **First response** task due within two staffed hours. This gives the team someone responsible for the first response as soon as the enquiry arrives.
+Every time the backend creates an enquiry, [`make` assigns an owner](../backend/domain.py) using the originating brand and enquiry type. It logs the assignment and creates a **First response** task due within two staffed hours. This gives the team someone responsible for the first response as soon as the enquiry arrives.
 
 ### Current assignment rules
 
-The [routing function](../backend/domain.py#L63) checks the enquiry type first. Only consultations use the [named brand owners](../backend/domain.py#L25) among the currently supported types.
+Administrators can set a person or desk for each brand and enquiry type under **Settings → Owner assignments**. Saving changes affects new enquiries and future referral acceptances. Existing owners stay in place. The diagram shows the defaults available through **Restore defaults**.
 
 ```mermaid
 flowchart TD
@@ -103,9 +103,9 @@ flowchart TD
 
 **Manual review** is an owner label assigned automatically to general enquiries. It does not prompt anyone to choose an owner.
 
-The names and routing rules are hardcoded. Intake offers no manual owner selection. The system does not check availability, balance workloads or rotate assignments among coordinators.
+Intake offers no manual owner selection. The system does not check availability, balance workloads or rotate assignments among coordinators.
 
-When a [referral is accepted](../backend/domain.py#L225), the backend runs the same rules using the destination brand. For example, a consultation transferred from Dr Rao Medical Center to CellDNA India changes from Ananya Rao to Maya Shah. A research enquiry keeps the **Research desk** label even though the responsible brand changes.
+When a [referral is accepted](../backend/domain.py), the backend looks up the destination brand’s current rule. With the defaults above, a consultation transferred from Dr Rao Medical Center to CellDNA India changes from Ananya Rao to Maya Shah. A research enquiry keeps the **Research desk** label unless the destination brand has a different research owner.
 
 ### Proposed option for manual assignment
 
